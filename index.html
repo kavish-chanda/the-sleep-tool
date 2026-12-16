@@ -20,26 +20,99 @@
 
   <main>
     <h1>The Sleep Tool</h1>
-    <p class="sub">Pick a channel or a song, pick a time. Sleep Tight.</p>
+    <p class="sub">Settle in with something soothing. Sleep Tight.</p>
 
     <div class="sky" aria-hidden="true"><div id="moon" class="moon"></div></div>
 
     <nav id="nav" class="tabs nav" role="tablist">
-      <button class="tab active" data-view="play" role="tab" aria-selected="true">Play</button>
+      <button class="tab active" data-view="home" role="tab" aria-selected="true">Home</button>
       <button class="tab" data-view="youtube" role="tab" aria-selected="false">YouTube</button>
+      <button class="tab" data-view="spotify" role="tab" aria-selected="false">Spotify</button>
       <button class="tab" data-view="library" role="tab" aria-selected="false">Library</button>
       <button class="tab" data-view="sleep" role="tab" aria-selected="false">Sleep</button>
       <button class="tab" data-view="settings" role="tab" aria-selected="false">Settings</button>
     </nav>
 
-    <!-- PLAY -->
-    <div id="view-play" class="view active">
+    <section class="playback" hidden>
+      <h2>Sleep timer &amp; playback</h2>
+      <div id="chosen" class="chosen" hidden>
+        <img id="chosenImg" alt="" />
+        <div><div id="chosenName"></div><div id="chosenKind" class="kind"></div></div>
+        <div class="chosenBtns">
+          <button id="favBtn" class="secondary small">☆ Save</button>
+          <button id="shareBtn" class="secondary small">Copy link</button>
+        </div>
+      </div>
+      <div class="row duration">
+        <label>Hours <input id="hours" type="number" min="0" max="12" value="1" /></label>
+        <label>Minutes <input id="minutes" type="number" min="0" max="59" value="30" /></label>
+        <label>Seconds <input id="seconds" type="number" min="0" max="59" value="0" /></label>
+      </div>
+      <div class="presets">
+        <button class="secondary small" data-min="15">15 min</button>
+        <button class="secondary small" data-min="30">30 min</button>
+        <button class="secondary small" data-min="60">60 min</button>
+        <button class="secondary small" data-min="90">90 min</button>
+      </div>
+      <div id="channelOptions" hidden>
+        <label class="check">Content
+          <select id="contentType">
+            <option value="long">Videos (no Shorts)</option>
+            <option value="shorts">Shorts only</option>
+            <option value="all">Videos and Shorts</option>
+          </select>
+        </label>
+        <label class="check"><input id="shuffle" type="checkbox" checked /> Shuffle videos</label>
+      </div>
+      <label class="check"><input id="party" type="checkbox" /> Party mode (no fade or goodnight, 0 time = no timer)</label>
+      <div class="row playback-actions">
+        <button id="startBtn" disabled>Start</button>
+        <button id="pauseBtn" class="secondary" hidden>Pause</button>
+        <button id="stopBtn" class="secondary" hidden>Stop</button>
+        <button id="skipBtn" class="secondary" hidden>Skip</button>
+        <button id="plusBtn" class="secondary" hidden>+15 min</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="playerWrap" class="playerWrap" hidden></div>
+      <section id="playbackError" class="playback-error" hidden role="alert" aria-live="assertive">
+        <h2 id="playbackErrorTitle">This video couldn't play</h2>
+        <p id="playbackErrorMessage" class="msg"></p>
+        <div class="row">
+          <a id="errorOpenYoutube" class="error-link" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a>
+          <button id="errorYoutubeSearch" class="secondary small" type="button">Find another YouTube video</button>
+          <button id="errorSpotify" class="secondary small" type="button">Try Spotify</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- HOME -->
+    <div id="view-home" class="view active">
+      <section>
+        <h2>How to use The Sleep Tool</h2>
+        <ol class="instructions">
+          <li>Open the <strong>YouTube</strong> or <strong>Spotify</strong> tab and choose something to listen to.</li>
+          <li>Set your timer and press <strong>Start</strong> on that tab.</li>
+          <li>Use the playback controls on YouTube or Spotify to pause, skip, stop, or add 15 minutes.</li>
+        </ol>
+        <div class="row">
+          <button class="secondary" data-go="youtube">Choose YouTube</button>
+          <button class="secondary" data-go="spotify">Choose Spotify</button>
+          <button id="surpriseBtn" class="secondary">Surprise me</button>
+        </div>
+      </section>
+      <section>
+        <h2>Recommended</h2>
+        <div id="recs" class="recs"></div>
+      </section>
+    </div>
+
+    <!-- YOUTUBE -->
+    <div id="view-youtube" class="view">
       <section>
         <div class="tabs" role="tablist">
           <button id="tabChannel" class="tab active" role="tab" aria-selected="true">Channel</button>
           <button id="tabSong" class="tab" role="tab" aria-selected="false">Song</button>
           <button id="tabPlaylist" class="tab" role="tab" aria-selected="false">Playlist</button>
-          <button id="tabSpotify" class="tab" role="tab" aria-selected="false">Spotify</button>
         </div>
         <div class="row">
           <input id="searchInput" type="search" placeholder="Search for a channel" autocomplete="off" />
@@ -47,71 +120,29 @@
         </div>
         <p id="searchMsg" class="msg"></p>
         <ul id="results"></ul>
-        <div id="chosen" class="chosen" hidden>
-          <img id="chosenImg" alt="" />
-          <div><div id="chosenName"></div><div id="chosenKind" class="kind"></div></div>
-          <div class="chosenBtns">
-            <button id="favBtn" class="secondary small">☆ Save</button>
-            <button id="shareBtn" class="secondary small">Copy link</button>
-          </div>
-        </div>
       </section>
 
       <section>
-        <h2>Play for</h2>
-        <div class="row">
-          <label>Hours <input id="hours" type="number" min="0" max="12" value="1" /></label>
-          <label>Minutes <input id="minutes" type="number" min="0" max="59" value="30" /></label>
-          <label>Seconds <input id="seconds" type="number" min="0" max="59" value="0" /></label>
-        </div>
-        <div class="presets">
-          <button class="secondary small" data-min="15">15 min</button>
-          <button class="secondary small" data-min="30">30 min</button>
-          <button class="secondary small" data-min="60">60 min</button>
-          <button class="secondary small" data-min="90">90 min</button>
-        </div>
-        <div id="channelOptions">
-          <label class="check">Content
-            <select id="contentType">
-              <option value="long">Videos (no Shorts)</option>
-              <option value="shorts">Shorts only</option>
-              <option value="all">Videos and Shorts</option>
-            </select>
-          </label>
-          <label class="check"><input id="shuffle" type="checkbox" checked /> Shuffle videos</label>
-        </div>
-        <label class="check"><input id="party" type="checkbox" /> Party mode (no fade or goodnight, 0 time = no timer)</label>
-      </section>
-
-      <div class="row">
-        <button id="startBtn" disabled>Start</button>
-        <button id="pauseBtn" class="secondary" hidden>Pause</button>
-        <button id="stopBtn" class="secondary" hidden>Stop</button>
-        <button id="skipBtn" class="secondary" hidden>Skip</button>
-        <button id="plusBtn" class="secondary" hidden>+15 min</button>
-        <button id="surpriseBtn" class="secondary">Surprise me</button>
-      </div>
-      <p id="status" class="status"></p>
-      <div id="playerWrap" class="playerWrap" hidden></div>
-
-      <section>
-        <h2>Recommended</h2>
-        <div id="recs" class="recs"></div>
-      </section>
-    </div>
-
-    <!-- YOUTUBE PLAYLIST -->
-    <div id="view-youtube" class="view">
-      <section>
-        <h2>Play a YouTube playlist</h2>
-        <p class="msg">Paste a YouTube playlist link to play it here. The YouTube player includes playback, volume, and playlist controls.</p>
+        <h2>Play a YouTube playlist link</h2>
+        <p class="msg">Paste a playlist link to play it with the timer and controls above.</p>
         <form id="playlistLinkForm" class="row">
           <input id="playlistLinkInput" type="search" placeholder="Paste a YouTube playlist link" autocomplete="url" aria-label="YouTube playlist link" />
           <button type="submit">Play playlist</button>
         </form>
         <p id="playlistLinkMsg" class="msg" role="status" aria-live="polite"></p>
-        <p class="msg">Playback uses the sleep timer set on the Play tab.</p>
-        <div id="playlistPlayerWrap" class="playerWrap" hidden></div>
+      </section>
+    </div>
+
+    <!-- SPOTIFY -->
+    <div id="view-spotify" class="view">
+      <section>
+        <h2>Play from Spotify</h2>
+        <p class="msg">In Spotify, tap Share, then Copy link. Paste a track, album, playlist, episode, or show link here.</p>
+        <form id="spotifyLinkForm" class="row">
+          <input id="spotifyLinkInput" type="search" placeholder="Paste a Spotify link" autocomplete="url" aria-label="Spotify link" />
+          <button type="submit">Choose</button>
+        </form>
+        <p id="spotifyLinkMsg" class="msg" role="status" aria-live="polite"></p>
       </section>
     </div>
 

@@ -253,6 +253,24 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   height: 100%;
 }
 
+.playback-error {
+  border-color: #9c5757;
+  background: var(--panel);
+}
+
+.playback-error h2 { color: #ffb2a5; }
+.error-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+.error-link:hover { border-color: var(--lamp); }
+
 /* ---------- Goodnight ---------- */
 .goodnight {
   position: fixed;
@@ -580,8 +598,8 @@ button.chip:hover { border-color: var(--lamp); transform: translateY(-2px); }
 .playerWrap.spotify iframe { position: static; width: 100%; height: 100%; }
 
 /* ---------- Views, themes, new sections ---------- */
-.tabs.nav { display: flex; position: sticky; top: 8px; z-index: 4; margin-bottom: 18px; backdrop-filter: blur(10px); }
-.nav .tab { flex: 1; text-align: center; padding: 10px 6px; }
+.tabs.nav { display: flex; flex-wrap: wrap; position: sticky; top: 8px; z-index: 4; margin-bottom: 18px; backdrop-filter: blur(10px); }
+.nav .tab { flex: 1 1 28%; text-align: center; padding: 10px 6px; }
 
 .view { display: none; }
 .view.active { display: block; animation: viewIn 0.45s ease both; }
@@ -591,6 +609,12 @@ button.chip:hover { border-color: var(--lamp); transform: translateY(-2px); }
 .view.active > section:nth-child(4) { animation-delay: 0.21s; }
 section { transition: border-color 0.3s ease, box-shadow 0.3s ease; }
 section:hover { border-color: var(--lamp); box-shadow: 0 0 24px rgba(242, 182, 109, 0.08); }
+.playback { position: relative; }
+.playback-actions { margin-top: 16px; }
+.duration label { flex: 1 1 90px; }
+.instructions { margin: 0 0 18px; padding-left: 22px; color: var(--muted); }
+.instructions li { padding: 4px 0; }
+.instructions strong { color: var(--text); }
 
 h1 {
   background: linear-gradient(90deg, var(--text), var(--lamp), var(--text));

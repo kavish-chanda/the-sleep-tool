@@ -30,11 +30,16 @@ const startBtn = $("startBtn");
 const pauseBtn = $("pauseBtn");
 const stopBtn = $("stopBtn");
 const statusEl = $("status");
+const playbackError = $("playbackError");
+const playbackErrorTitle = $("playbackErrorTitle");
+const playbackErrorMessage = $("playbackErrorMessage");
+const errorOpenYoutube = $("errorOpenYoutube");
 const goodnightEl = $("goodnight");
 const playerWrap = $("playerWrap");
-const playlistPlayerWrap = $("playlistPlayerWrap");
 const playlistLinkInput = $("playlistLinkInput");
 const playlistLinkMsg = $("playlistLinkMsg");
+const spotifyLinkInput = $("spotifyLinkInput");
+const spotifyLinkMsg = $("spotifyLinkMsg");
 const dimEl = $("dim");
 const moon = $("moon");
 const favBtn = $("favBtn");
@@ -49,7 +54,6 @@ const plusBtn = $("plusBtn");
 const historyEl = $("history");
 const partyBox = $("party");
 const tabPlaylist = $("tabPlaylist");
-const tabSpotify = $("tabSpotify");
 const queueSection = $("queueSection");
 const queueEl = $("queue");
 const playQueueBtn = $("playQueueBtn");
@@ -148,11 +152,11 @@ function decodeHtml(str) {
 
 function setSearchMode(mode) {
   searchMode = mode;
-  [["channel", tabChannel], ["song", tabSong], ["playlist", tabPlaylist], ["spotify", tabSpotify]].forEach(([m, t]) => {
+  [["channel", tabChannel], ["song", tabSong], ["playlist", tabPlaylist]].forEach(([m, t]) => {
     t.classList.toggle("active", mode === m);
     t.setAttribute("aria-selected", String(mode === m));
   });
-  searchInput.placeholder = mode === "spotify" ? "Paste a Spotify link" : "Search for a " + mode;
+  searchInput.placeholder = "Search for a " + mode;
   results.innerHTML = "";
   searchMsg.textContent = "";
   searchInput.focus();
@@ -355,6 +359,7 @@ async function selectEntry(entry) {
   // Picking something new removes any player that's still on screen
   if (sessionActive) endSession();
   destroyPlayer();
+  clearPlaybackError();
   goodnightEl.hidden = true;
   setDim(0);
   statusEl.textContent = "";
@@ -432,6 +437,60 @@ function onPlayerStateChange(e) {
   if (e.data === 1) errorCount = 0; // a video is playing, so things are fine
 }
 
+function clearPlaybackError() {
+  playbackError.hidden = true;
+  errorOpenYoutube.hidden = true;
+  errorOpenYoutube.removeAttribute("href");
+}
+
+function youtubeLinkForError(target) {
+  if (target && typeof target.getVideoUrl === "function") {
+    const videoUrl = target.getVideoUrl();
+    if (/^https:\/\/(?:www\.)?youtube\.com\//i.test(videoUrl) || /^https:\/\/youtu\.be\//i.test(videoUrl)) {
+      return videoUrl;
+    }
+  }
+
+  if (!selected || !selected.id || selected.type === "spotify" || selected.type === "queue") return "";
+  const id = encodeURIComponent(selected.id);
+  if (selected.type === "song") return `https://www.youtube.com/watch?v=${id}`;
+  if (selected.type === "playlist") return `https://www.youtube.com/playlist?list=${id}`;
+  if (selected.type === "channel") return `https://www.youtube.com/channel/${id}`;
+  return "";
+}
+
+function showPlaybackError(code, youtubeUrl) {
+  playbackErrorTitle.textContent = "This video couldn't play";
+  playbackErrorMessage.textContent = `YouTube returned playback error ${code}. Try opening the item on YouTube, choosing another result, or using Spotify if it is available there.`;
+
+  if (code === 101 || code === 150) {
+    playbackErrorTitle.textContent = "This video can't play in the embed";
+    playbackErrorMessage.textContent = "The video's owner has disabled playback on other websites. This restriction can't be bypassed here. Try the official YouTube page, choose another YouTube result, or search for it in Spotify.";
+  } else if (code === 100) {
+    playbackErrorTitle.textContent = "This video is unavailable";
+    playbackErrorMessage.textContent = "It may have been removed or made private. Try another result, open it on YouTube, or look for it in Spotify.";
+  } else if (code === 2) {
+    playbackErrorMessage.textContent = "YouTube rejected this video identifier. Choose another result or try searching for the song again.";
+  } else if (code === 5) {
+    playbackErrorMessage.textContent = "The embedded player couldn't decode this video. Try opening it on YouTube or choosing another result.";
+  }
+
+  errorOpenYoutube.hidden = !youtubeUrl;
+  if (youtubeUrl) errorOpenYoutube.href = youtubeUrl;
+  else errorOpenYoutube.removeAttribute("href");
+  statusEl.textContent = "";
+  playbackError.hidden = false;
+  return playbackErrorTitle.textContent;
+}
+
+function failPlayback(code, target) {
+  const youtubeUrl = youtubeLinkForError(target);
+  const wasDirectPlaylist = directPlaylist;
+  endSession();
+  const message = showPlaybackError(code, youtubeUrl);
+  if (wasDirectPlaylist) playlistLinkMsg.textContent = message;
+}
+
 // A video that can't play gets skipped. Several in a row stops the session.
 function onPlayerError(e) {
   if (Date.now() - lastErrorAt < 800) return; // ignore repeat events for the same failure
@@ -450,14 +509,12 @@ function onPlayerError(e) {
       e.target.setLoop(true);
       return;
     }
-    endSession();
-    statusEl.textContent = `That video can't be played here (code ${e.data}). Pick another one.`;
+    failPlayback(e.data, e.target);
     return;
   }
   errorCount += 1;
   if (errorCount >= 5) {
-    endSession();
-    statusEl.textContent = `Playback error (code ${e.data}). Try another channel or setting.`;
+    failPlayback(e.data, e.target);
     return;
   }
   try { e.target.nextVideo(); } catch (err) { /* nothing to skip to */ }
@@ -519,6 +576,7 @@ function formatRemaining(ms) {
 function startSession() {
   if (!selected || !(selected.type === "spotify" ? spotifyApi : apiReady)) return;
 
+  clearPlaybackError();
   partyRun = partyBox.checked;
   let duration = getDurationMs();
   if (duration <= 0) {
@@ -549,8 +607,7 @@ function startSession() {
       createPlayer(
         selected.id,
         shuffleBox.checked ? Math.floor(Math.random() * pool) : 0,
-        null,
-        directPlaylist ? playlistPlayerWrap : playerWrap
+        null
       );
     }
   } else if (selected.type === "song") {
@@ -708,7 +765,14 @@ document.addEventListener("visibilitychange", () => {
 tabChannel.addEventListener("click", () => setSearchMode("channel"));
 tabSong.addEventListener("click", () => setSearchMode("song"));
 tabPlaylist.addEventListener("click", () => setSearchMode("playlist"));
-tabSpotify.addEventListener("click", () => setSearchMode("spotify"));
+$("errorYoutubeSearch").addEventListener("click", () => {
+  showView("youtube");
+  setSearchMode("song");
+});
+$("errorSpotify").addEventListener("click", () => {
+  showView("spotify");
+  spotifyLinkInput.focus();
+});
 function parseYoutubePlaylistId(text) {
   const value = text.trim();
   if (/^[A-Za-z0-9_-]{10,100}$/.test(value)) return value;
@@ -740,6 +804,16 @@ $("playlistLinkForm").addEventListener("submit", (event) => {
   startSession();
   if (sessionActive) playlistLinkMsg.textContent = "Starting playlist...";
   else playlistLinkMsg.textContent = statusEl.textContent;
+});
+spotifyLinkInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    spotifySearch(spotifyLinkInput.value.trim());
+  }
+});
+$("spotifyLinkForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  spotifySearch(spotifyLinkInput.value.trim());
 });
 searchBtn.addEventListener("click", search);
 searchInput.addEventListener("keydown", (e) => {
@@ -1072,6 +1146,7 @@ RECS.forEach(([mode, q]) => {
   b.textContent = q;
   b.title = "Search " + mode + "s for " + q;
   b.addEventListener("click", () => {
+    showView("youtube");
     setSearchMode(mode);
     searchInput.value = q;
     search();
@@ -1168,19 +1243,19 @@ function createSpotifyPlayer(entry) {
 // Spotify tab is paste-a-link only (Spotify search needs a Premium developer app)
 function spotifySearch(q) {
   const link = parseSpotifyLink(q);
-  results.innerHTML = "";
   if (!link) {
-    searchMsg.textContent = "Paste a Spotify link. In Spotify, tap Share, then Copy link.";
+    spotifyLinkMsg.textContent = "Paste a Spotify link. In Spotify, tap Share, then Copy link.";
     return;
   }
-  searchInput.value = "";
-  searchMsg.textContent = "";
+  spotifyLinkInput.value = "";
+  spotifyLinkMsg.textContent = "";
   selectEntry(spotifyEntry(link.kind, link.id));
 }
 
 // ---------- Views ----------
 function showView(v) {
   document.querySelectorAll(".view").forEach((el) => el.classList.toggle("active", el.id === "view-" + v));
+  $("playerWrap").closest(".playback").hidden = v !== "youtube" && v !== "spotify";
   document.querySelectorAll("#nav .tab").forEach((b) => {
     const on = b.dataset.view === v;
     b.classList.toggle("active", on);
@@ -1188,6 +1263,7 @@ function showView(v) {
   });
 }
 document.querySelectorAll("#nav .tab").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.go)));
 
 // ---------- Recently played ----------
 function pushRecent(e) {
@@ -1209,7 +1285,7 @@ function renderRecent() {
     const name = document.createElement("span");
     name.textContent = f.title;
     li.append(img, name);
-    li.addEventListener("click", () => { selectEntry(makeEntry(f)); showView("play"); });
+    li.addEventListener("click", () => { selectEntry(makeEntry(f)); showView("home"); });
     recentEl.appendChild(li);
   });
 }
@@ -1257,7 +1333,7 @@ function renderRoutines() {
       renderRoutines();
     });
     li.append(name, rm);
-    li.addEventListener("click", () => { applyState(r.state); showView("play"); });
+    li.addEventListener("click", () => { applyState(r.state); showView("home"); });
     routinesEl.appendChild(li);
   });
 }
