@@ -26,6 +26,7 @@
 
     <nav id="nav" class="tabs nav" role="tablist">
       <button class="tab active" data-view="play" role="tab" aria-selected="true">Play</button>
+      <button class="tab" data-view="youtube" role="tab" aria-selected="false">YouTube</button>
       <button class="tab" data-view="library" role="tab" aria-selected="false">Library</button>
       <button class="tab" data-view="sleep" role="tab" aria-selected="false">Sleep</button>
       <button class="tab" data-view="settings" role="tab" aria-selected="false">Settings</button>
@@ -96,6 +97,21 @@
       <section>
         <h2>Recommended</h2>
         <div id="recs" class="recs"></div>
+      </section>
+    </div>
+
+    <!-- YOUTUBE PLAYLIST -->
+    <div id="view-youtube" class="view">
+      <section>
+        <h2>Play a YouTube playlist</h2>
+        <p class="msg">Paste a YouTube playlist link to play it here. The YouTube player includes playback, volume, and playlist controls.</p>
+        <form id="playlistLinkForm" class="row">
+          <input id="playlistLinkInput" type="search" placeholder="Paste a YouTube playlist link" autocomplete="url" aria-label="YouTube playlist link" />
+          <button type="submit">Play playlist</button>
+        </form>
+        <p id="playlistLinkMsg" class="msg" role="status" aria-live="polite"></p>
+        <p class="msg">Playback uses the sleep timer set on the Play tab.</p>
+        <div id="playlistPlayerWrap" class="playerWrap" hidden></div>
       </section>
     </div>
 

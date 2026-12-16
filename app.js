@@ -32,6 +32,9 @@ const stopBtn = $("stopBtn");
 const statusEl = $("status");
 const goodnightEl = $("goodnight");
 const playerWrap = $("playerWrap");
+const playlistPlayerWrap = $("playlistPlayerWrap");
+const playlistLinkInput = $("playlistLinkInput");
+const playlistLinkMsg = $("playlistLinkMsg");
 const dimEl = $("dim");
 const moon = $("moon");
 const favBtn = $("favBtn");
@@ -75,6 +78,8 @@ let errorCount = 0;
 let partyRun = false;
 let spotifyApi = null;
 let singleMode = false;
+let directPlaylist = false;
+let activePlayerWrap = playerWrap;
 let triedIds = new Set();
 let lastErrorAt = 0;
 
@@ -355,6 +360,7 @@ async function selectEntry(entry) {
   statusEl.textContent = "";
 
   selected = entry;
+  directPlaylist = false;
   chosenImg.src = entry.thumb;
   chosenName.textContent = entry.title;
   chosenKind.textContent = entry.type === "channel" ? "Channel" : (entry.type === "playlist" ? "Playlist" : entry.type === "spotify" ? "Spotify " + entry.kind : "Song") + (entry.sub ? " \u00b7 " + entry.sub : "");
@@ -392,10 +398,11 @@ function destroyPlayer() {
     try { player.destroy(); } catch (e) { /* already gone */ }
     player = null;
   }
-  playerWrap.innerHTML = "";
-  playerWrap.hidden = true;
-  playerWrap.classList.remove("spotify");
-  playerWrap.style.height = "";
+  activePlayerWrap.innerHTML = "";
+  activePlayerWrap.hidden = true;
+  activePlayerWrap.classList.remove("spotify");
+  activePlayerWrap.style.height = "";
+  activePlayerWrap = playerWrap;
 }
 
 function onPlayerReady(e) {
@@ -457,15 +464,16 @@ function onPlayerError(e) {
 }
 
 // Pass a playlist ID + start index, or a list of video IDs (ids) instead
-function createPlayer(playlistId, startIndex, ids) {
+function createPlayer(playlistId, startIndex, ids, targetWrap) {
   destroyPlayer();
-  playerWrap.hidden = false;
-  playerWrap.innerHTML = '<div id="player"></div>';
+  activePlayerWrap = targetWrap || playerWrap;
+  activePlayerWrap.hidden = false;
+  activePlayerWrap.innerHTML = '<div id="player"></div>';
 
   usingIdList = Array.isArray(ids);
   singleMode = usingIdList && ids.length === 1;
 
-  const playerVars = { autoplay: 1, playsinline: 1, rel: 0 };
+  const playerVars = { autoplay: 1, controls: 1, playsinline: 1, rel: 0 };
   const options = {
     width: "100%",
     height: "100%",
@@ -538,7 +546,12 @@ function startSession() {
       createPlayer(null, 0, queue.map((q) => q.id));
     } else {
       const pool = Math.min(selected.total || 1, MAX_PLAYLIST_INDEX);
-      createPlayer(selected.id, shuffleBox.checked ? Math.floor(Math.random() * pool) : 0, null);
+      createPlayer(
+        selected.id,
+        shuffleBox.checked ? Math.floor(Math.random() * pool) : 0,
+        null,
+        directPlaylist ? playlistPlayerWrap : playerWrap
+      );
     }
   } else if (selected.type === "song") {
     clearInterval(tickId);
@@ -606,6 +619,7 @@ function startSession() {
 function tick() {
   if (!isFinite(endTime)) {
     statusEl.textContent = `Playing ${selected.title}. No timer.`;
+    if (directPlaylist) playlistLinkMsg.textContent = statusEl.textContent;
     return;
   }
   const remaining = endTime - Date.now();
@@ -616,6 +630,7 @@ function tick() {
   }
 
   statusEl.textContent = `Playing ${selected.title}. Stops in ${formatRemaining(remaining)}. Ends at ${endClock()}.`;
+  if (directPlaylist) playlistLinkMsg.textContent = statusEl.textContent;
   updateMoon(1 - remaining / totalMs);
 
   // Fade the volume and the screen out over the last FADE_SECONDS
@@ -640,6 +655,7 @@ function togglePause() {
     if (typeof player.pauseVideo === "function") player.pauseVideo();
     pauseBtn.textContent = "Resume";
     statusEl.textContent = `Paused. ${formatRemaining(remainingWhenPaused)} left.`;
+    if (directPlaylist) playlistLinkMsg.textContent = statusEl.textContent;
   } else {
     paused = false;
     endTime = Date.now() + remainingWhenPaused;
@@ -652,6 +668,7 @@ function togglePause() {
 
 // Clears the timer, removes the player, and resets the buttons
 function endSession() {
+  const wasDirectPlaylist = directPlaylist;
   if (sessionActive) logListening();
   clearInterval(tickId);
   tickId = null;
@@ -665,6 +682,8 @@ function endSession() {
   skipBtn.hidden = true;
   plusBtn.hidden = true;
   statusEl.classList.remove("live");
+  directPlaylist = false;
+  if (wasDirectPlaylist) playlistLinkMsg.textContent = "Playlist stopped.";
 }
 
 function finishSession() {
@@ -690,6 +709,38 @@ tabChannel.addEventListener("click", () => setSearchMode("channel"));
 tabSong.addEventListener("click", () => setSearchMode("song"));
 tabPlaylist.addEventListener("click", () => setSearchMode("playlist"));
 tabSpotify.addEventListener("click", () => setSearchMode("spotify"));
+function parseYoutubePlaylistId(text) {
+  const value = text.trim();
+  if (/^[A-Za-z0-9_-]{10,100}$/.test(value)) return value;
+  try {
+    const url = new URL(/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value) ? value : "https://" + value);
+    const host = url.hostname.toLowerCase();
+    if (host !== "youtube.com" && !host.endsWith(".youtube.com") && host !== "youtu.be") return null;
+    const id = url.searchParams.get("list");
+    return id && /^[A-Za-z0-9_-]{10,100}$/.test(id) ? id : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+$("playlistLinkForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const id = parseYoutubePlaylistId(playlistLinkInput.value);
+  if (!id) {
+    playlistLinkMsg.textContent = "Paste a valid YouTube playlist link that includes a playlist.";
+    return;
+  }
+  if (!apiReady) {
+    playlistLinkMsg.textContent = "The YouTube player is still loading. Please try again in a moment.";
+    return;
+  }
+  if (sessionActive) endSession();
+  selected = { type: "playlist", id, title: "YouTube playlist", thumb: "", total: 1, ready: true };
+  directPlaylist = true;
+  startSession();
+  if (sessionActive) playlistLinkMsg.textContent = "Starting playlist...";
+  else playlistLinkMsg.textContent = statusEl.textContent;
+});
 searchBtn.addEventListener("click", search);
 searchInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") search();
